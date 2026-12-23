@@ -197,8 +197,43 @@ tbody tr{animation:fade .45s both}tbody tr:nth-child(1){animation-delay:.02s}tbo
 @media(max-width:1100px){.dfspot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.dfspot-grid{grid-template-columns:1fr}.dfspot-card{padding:14px}.dfspot-head{align-items:flex-start}}
 
+
+/* Enhanced clarity styling applied to the previous dashboard version */
+.top{align-items:center}
+.topnote{font-size:12px;color:#d4e8f7;margin-top:8px;letter-spacing:.2px}
+.top-actions{display:flex;flex-direction:column;align-items:flex-end;gap:10px;min-width:220px}
+.export-all{width:auto;min-width:205px;padding:12px 17px;background:linear-gradient(120deg,#13a88c,#087c82);border:1px solid #ffffff55;box-shadow:0 7px 18px #001c3538;color:#fff;font-weight:850}
+.export-all:hover{filter:brightness(1.12);transform:translateY(-2px)}
+.filters{box-shadow:0 9px 24px #1c3e6212;border-color:#cbd9e8}
+.context{color:#163f68;background:linear-gradient(90deg,#e5f2ff,#e7f7f4);border-color:#c4dfef}
+.card{box-shadow:0 7px 20px #213c5c12}
+.card h3{font-size:13px;color:#405c7a}
+.rate{font-size:34px;color:#12385f}
+.meta{font-size:12px;color:#5e718b}
+.panel{box-shadow:0 8px 24px #213c5c10;border-color:#d4e0ed}
+.panelhead h2,.panel>h2{color:#153b61}
+.scroller{max-height:480px}
+th{color:#314e6d;background:#eaf2fa}
+td{color:#243f5e}
+tbody tr:nth-child(even){background:#f8fbfe}
+tbody tr:hover{background:#eaf4ff}
+.search{border:1px solid #cbd9e8;border-radius:10px}
+button.ghost{width:auto;white-space:nowrap}
+.note{color:#526984;background:#f1f6fb;border:1px solid #e0eaf3}
+@media(max-width:700px){
+ .top{display:flex;flex-direction:column;align-items:stretch}
+ .top-actions{align-items:stretch;min-width:0}
+ .export-all{width:100%;min-width:0}
+ .stamp{text-align:center;white-space:normal}
+ .cards{gap:9px}
+ .card{min-height:140px}
+ .rate{font-size:27px}
+ .panelhead .tools{width:100%;display:flex;flex-wrap:wrap}
+ .panelhead .tools .search{max-width:none;flex:1 1 100%}
+}
+
 </style></head><body><main class="wrap">
-<div class="top"><div><h1>Daily KPI Tracker</h1><div class="sub">Interactive compliance dashboard · December 2026 · Updated from 23-Dec workbook</div></div><div class="stamp">Workbook refreshed · 23 Dec 2026</div></div>
+<div class="top"><div><h1>Daily KPI Tracker</h1><div class="sub">Interactive compliance dashboard · December 2026 · Updated from 23-Dec workbook</div><div class="topnote">All 6 KPI datasets · Cluster / Supervisor / Technician drill-down</div></div><div class="top-actions"><div class="stamp">Workbook refreshed · 23 Dec 2026</div><button class="export-all" id="exportAllKpi" type="button">⬇ Export All KPI Data</button></div></div>
 <div class="filters">
  <div><label for="cluster">1. Select Cluster</label><select id="cluster"></select></div>
  <div><label for="supervisor">2. Select Supervisor</label><select id="supervisor"></select></div>
@@ -341,6 +376,29 @@ function enhance(f){
  tween($('hero').querySelector('.rc b'),po*100,ov*100,v=>Math.round(v)+'%',1300);prev.__ov=ov;worst.forEach(x=>prev['a_'+x.k]=x.s.rate*100);
  window.dfSync&&window.dfSync();
 }
+
+$('exportAllKpi').addEventListener('click',()=>{
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const header=['KPI','Record Type','Site Name / Summary','Global ID','Cluster','Supervisor','Technician','Status','Count'];
+ const lines=[header.map(q).join(',')];
+ ['Site PM','EB KWH (Meter)','EB RH','DCEM','BBDT','VNOC'].forEach(k=>{
+   (D.kpis[k]||[]).forEach(r=>{
+     const isVnoc=k==='VNOC';
+     lines.push([
+       k,isVnoc?'Supervisor aggregate':'Site record',
+       isVnoc?'VNOC supervisor summary':(r.site||''),
+       isVnoc?'':(r.gid||''),r.cluster||'',r.supervisor||'',
+       isVnoc?'Not supplied':(r.technician||''),r.status||'',Number(r.count||1)
+     ].map(q).join(','));
+   });
+ });
+ const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='Daily_KPI_All_Six_KPIs_Dec_2026_23-Dec.csv';
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+});
+
 $('exportSites').addEventListener('click',()=>{const k=$('breakdownKpi').value||'Site PM',q=norm($('siteSearch').value),rows=rowsFor(k,current()).filter(r=>!q||norm(r.site).includes(q)||norm(r.gid).includes(q));
  const q2=v=>'"'+String(v??'').replace(/"/g,'""')+'"',csv=['Site,Global ID,Cluster,Supervisor,Technician,Status,Count'].concat(rows.map(r=>[k==='VNOC'?'Supervisor aggregate':r.site,k==='VNOC'?'':r.gid,r.cluster,r.supervisor,k==='VNOC'?'Not supplied':r.technician,r.status,r.count||1].map(q2).join(','))).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=k.replace(/\W+/g,'_')+'_sites.csv';a.click();URL.revokeObjectURL(a.href)});
