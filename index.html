@@ -274,7 +274,7 @@ const definitions={
  'EB KWH (Meter)':{good:['OK'],pending:['Visit Pending'],bad:['Wrong','2nd Reading Required'],doneLabel:'OK',pendingLabel:'Visit Pending',rate:c=>(c['OK']||0)/Math.max(1,c.total)},
  'EB RH':{good:['OK'],pending:['Visit Pending'],bad:['Wrong','2nd Reading Required'],doneLabel:'OK',pendingLabel:'Visit Pending',rate:c=>(c['OK']||0)/Math.max(1,c.total)},
  'DCEM':{good:['OK'],pending:['Visit Pending'],bad:['Not Ok'],doneLabel:'OK',pendingLabel:'Visit Pending',rate:c=>(c['OK']||0)/Math.max(1,c.total)},
- 'BBDT':{good:['BBDT Done'],pending:['BBDT Pending'],bad:[],doneLabel:'BBDT Done',pendingLabel:'BBDT Pending',rate:c=>(c['BBDT Done']||0)/Math.max(1,(c['BBDT Done']||0)+(c['BBDT Pending']||0))},
+ 'BBDT':{good:['BBDT Done'],pending:['BBDT Pending'],bad:[],doneLabel:'BBDT Done',pendingLabel:'BBDT Pending',rate:c=>{const t=(c['BBDT Done']||0)+(c['BBDT Pending']||0);return t?(c['BBDT Done']||0)/t:1}},
  'VNOC':{good:['3'],pending:['0','1','2'],bad:[],doneLabel:'Alarm Level 3',pendingLabel:'Level 0–2',rate:c=>(c['3']||0)/Math.max(1,c.total)}
 };
 function rowsFor(k,filters={}){return D.kpis[k].filter(r=>(!filters.cluster||norm(r.cluster)===norm(filters.cluster))&&(!filters.supervisor||norm(r.supervisor)===norm(filters.supervisor))&&(!filters.technician||norm(r.technician)===norm(filters.technician)));}
@@ -301,7 +301,8 @@ function renderPeople(f){
  let k=$('breakdownKpi').value||'Site PM',rows=rowsFor(k,f),field=f.supervisor?'technician':'supervisor',label=field==='technician'?'Technician':'Supervisor';
  $('personHeading').textContent=label;$('breakdownLabel').textContent=(f.supervisor?'Technician-wise':'Supervisor-wise')+' view for '+k+' (achievement formula follows KPI definition).';
  let m=new Map();rows.forEach(r=>{let key=norm(r[field])||'unassigned',item=m.get(key)||{name:r[field],rows:[]};item.rows.push(r);m.set(key,item)});
- let arr=[...m.values()].map(x=>{let s=summary(k,{...f,[field]:x.name});return {name:x.name,s}}).sort((a,b)=>b.s.rate-a.s.rate);
+ if(k==='BBDT')names.forEach(n=>rowsFor(n,f).forEach(r=>{const key=norm(r[field]);if(key&&key!=='unassigned'&&!m.has(key))m.set(key,{name:r[field],rows:[]})}));
+  let arr=[...m.values()].map(x=>{let s=summary(k,{...f,[field]:x.name});return {name:x.name,s}}).sort((a,b)=>b.s.rate-a.s.rate);
  $('people').innerHTML=arr.length?arr.map(x=>`<tr><td>${esc(x.name)}</td><td>${fmt(x.s.c.total)}</td><td>${fmt(x.s.good)}</td><td>${fmt(x.s.pending)}</td><td><span class="pill">${pct(x.s.rate)}</span></td></tr>`).join(''):'<tr><td colspan="5" class="empty">No records for this selection</td></tr>';
 }
 function renderSites(f){
@@ -328,7 +329,8 @@ function renderRank(f){
   });
   groups.forEach((g,key)=>{people.get(key).rates[k]=definitions[k].rate(g.c)});
  });
- rankArr=[...people.values()].map(p=>{const v=rankOrder.filter(k=>k in p.rates).map(k=>p.rates[k]);p.overall=v.length?v.reduce((a,b)=>a+b,0)/v.length:0;return p})
+ if(rankOrder.includes('BBDT'))people.forEach(p=>{if(!('BBDT' in p.rates))p.rates.BBDT=1});
+  rankArr=[...people.values()].map(p=>{const v=rankOrder.filter(k=>k in p.rates).map(k=>p.rates[k]);p.overall=v.length?v.reduce((a,b)=>a+b,0)/v.length:0;return p})
   .sort((a,b)=>(rankAsc?a.overall-b.overall:b.overall-a.overall)||String(a.name).localeCompare(String(b.name)));
  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.l===rankLevel));
  $('rankhead').innerHTML=`<tr><th>${rankLevel}</th><th>Sites</th><th class="sort" data-sort="1" title="Click to reverse order">Overall ${rankAsc?'▲':'▼'}</th>${rankOrder.map(k=>`<th>${shortName(k)}</th>`).join('')}</tr>`;
