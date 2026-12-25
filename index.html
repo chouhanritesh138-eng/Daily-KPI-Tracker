@@ -232,6 +232,14 @@ button.ghost{width:auto;white-space:nowrap}
  .panelhead .tools .search{max-width:none;flex:1 1 100%}
 }
 
+.xg{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;min-height:300px}
+.pod button{background:none;box-shadow:none;color:#173d66;padding:0;width:100%;text-align:center}
+.pod .md{font-size:34px;display:block;animation:bob 3s ease-in-out infinite}.pod .nm{display:block;min-height:42px;font-size:13px}
+.pod .st{display:flex;flex-direction:column;justify-content:center;border-radius:14px 14px 4px 4px;color:#fff;transform-origin:bottom;animation:up .9s cubic-bezier(.2,.8,.2,1) both}
+.pod .st b{font-size:22px}.pod .st small{font-weight:600;opacity:.9}
+@keyframes up{from{transform:scaleY(0)}}@keyframes bob{50%{transform:translateY(-6px)}}
+@media(max-width:1100px){.xg{grid-template-columns:1fr}}
 </style></head><body><main class="wrap">
 <div class="top"><div><h1>Daily KPI Tracker</h1><div class="sub">Interactive compliance dashboard · December 2026 · Updated from 25-Dec workbook</div><div class="topnote">All 6 KPI datasets · Cluster / Supervisor / Technician drill-down</div></div><div class="top-actions"><div class="stamp">Workbook refreshed · 25 Dec 2026</div><button class="export-all" id="exportAllKpi" type="button">⬇ Export All KPI Data</button></div></div>
 <div class="filters">
@@ -243,6 +251,10 @@ button.ghost{width:auto;white-space:nowrap}
 <div class="context" id="context"></div>
 <div class="hero" id="hero"></div>
 <div class="cards" id="cards"></div>
+<div class="xg">
+ <section class="panel"><div class="panelhead"><h2>Top 3 supervisors</h2></div><div id="podsup" class="pod"></div><div class="small">Overall % Excel ki CI Performance sheet ke formula se (total done ÷ total count; VNOC, BBDT, Site PM, KWH, DCEM); barabar hone par zyada sites wala aage. Naam par click karke uska data dekhein.</div></section>
+ <section class="panel"><div class="panelhead"><h2>Top 3 technicians</h2></div><div id="podium" class="pod"></div><div class="small">Overall % Excel ki CI Performance sheet ke formula se (total done ÷ total count; VNOC, BBDT, Site PM, KWH, DCEM); barabar hone par zyada sites wala aage. Naam par click karke uska data dekhein.</div></section>
+</div>
 <div class="grid">
  <section class="panel rank"><div class="panelhead"><h2>Performance ranking <span class="hint">(worst first · click row to drill down)</span></h2><div class="seg" id="seg"><button data-l="Cluster">Cluster</button><button data-l="Supervisor">Supervisor</button><button data-l="Technician">Technician</button></div></div><div class="scroller" id="rankwrap"><table id="rank"><thead id="rankhead"></thead><tbody id="rankbody"></tbody></table></div><div class="legend"><span><i style="background:#079b83"></i>≥ 90% on track</span><span><i style="background:#e0a010"></i>70–89% watch</span><span><i style="background:#c0392b"></i>&lt; 70% behind</span></div></section>
  <section class="panel"><div class="panelhead"><h2>Selected view · Workload summary</h2></div><div id="workload"></div><div class="note">Each KPI follows the calculation method and scope used in the source workbook. BBDT achievement is calculated as Done ÷ (Done + Pending). VNOC achievement is Level 3 ÷ total sites.</div></section>
@@ -295,7 +307,7 @@ function render(){
  $('cards').innerHTML=names.map((k,i)=>{let s=summary(k,f),base=k==='BBDT'?s.denominator:s.c.total;return `<article class="card"><h3>${k}</h3><div class="rate">${pct(s.rate)}</div><div class="meta">${fmt(s.good)} achieved · ${fmt(base)} ${k==='BBDT'?'target':'scope'}</div><div class="track"><div class="fill" style="width:${Math.min(100,s.rate*100)}%;background:${colors[i]}"></div></div><div class="meta">${fmt(s.pending)} pending / balance · ${fmt(s.c.total)} records</div></article>`}).join('');
  renderRank(f);
  $('workload').innerHTML=names.map(k=>{let s=summary(k,f);let extra=k==='DCEM'?`<div class="metric"><span>DCEM Not Ok</span><strong>${fmt(s.c['Not Ok']||0)}</strong></div>`:'';return `<div class="metric"><span>${k==='BBDT'?'BBDT Done':k+' · '+definitions[k].doneLabel}</span><strong>${fmt(s.good)} / ${fmt(k==='BBDT'?s.denominator:s.c.total)}</strong></div><div class="metric"><span>${definitions[k].pendingLabel}</span><strong>${fmt(s.pending)}</strong></div>${extra}`}).join('');
- renderPeople(f);renderSites(f);enhance(f);
+ renderPeople(f);renderSites(f);enhance(f);extras(f);
 }
 function renderPeople(f){
  let k=$('breakdownKpi').value||'Site PM',rows=rowsFor(k,f),field=f.supervisor?'technician':'supervisor',label=field==='technician'?'Technician':'Supervisor';
@@ -327,10 +339,10 @@ function renderRank(f){
    let p=people.get(key);if(!p){p={name:r[field]||'Unassigned',rates:{},sites:new Set(),cluster:r.cluster,supervisor:r.supervisor,technician:r.technician};people.set(key,p)}
    p.sites.add(r.gid);
   });
-  groups.forEach((g,key)=>{people.get(key).rates[k]=definitions[k].rate(g.c)});
+  groups.forEach((g,key)=>{const p=people.get(key);p.rates[k]=definitions[k].rate(g.c);if(k!=='EB RH'){p.got=(p.got||0)+definitions[k].good.reduce((a,x)=>a+(g.c[x]||0),0);p.tot=(p.tot||0)+g.c.total}});
  });
  if(rankOrder.includes('BBDT'))people.forEach(p=>{if(!('BBDT' in p.rates))p.rates.BBDT=1});
-  rankArr=[...people.values()].map(p=>{const v=rankOrder.filter(k=>k in p.rates).map(k=>p.rates[k]);p.overall=v.length?v.reduce((a,b)=>a+b,0)/v.length:0;return p})
+  rankArr=[...people.values()].map(p=>{p.overall=p.tot?p.got/p.tot:1;return p})
   .sort((a,b)=>(rankAsc?a.overall-b.overall:b.overall-a.overall)||String(a.name).localeCompare(String(b.name)));
  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.l===rankLevel));
  $('rankhead').innerHTML=`<tr><th>${rankLevel}</th><th>Sites</th><th class="sort" data-sort="1" title="Click to reverse order">Overall ${rankAsc?'▲':'▼'}</th>${rankOrder.map(k=>`<th>${shortName(k)}</th>`).join('')}</tr>`;
@@ -368,7 +380,7 @@ function enhance(f){
  names.forEach((k,i)=>{const c=$('cards').children[i];if(!c)return;const s=summary(k,f),to=s.rate*100,from=prev[k]||0,fl=c.querySelector('.fill');
   c.dataset.band=band(s.rate);if(!Number.isFinite(to))return;
   tween(c.querySelector('.rate'),from,to,v=>v.toFixed(1)+'%');fl.style.width=Math.min(100,from)+'%';raf2(()=>fl.style.width=Math.min(100,to)+'%');prev[k]=to});
- const ov=rates.reduce((a,x)=>a+x.s.rate,0)/Math.max(1,rates.length),n={g:0,a:0,r:0};rates.forEach(x=>n[band(x.s.rate)]++);
+ const xl=rates.filter(x=>x.k!=='EB RH'),xt=xl.reduce((a,x)=>a+x.s.denominator,0),ov=xt?xl.reduce((a,x)=>a+x.s.good,0)/xt:1,n={g:0,a:0,r:0};rates.forEach(x=>n[band(x.s.rate)]++);
  const pend=rates.reduce((a,x)=>a+x.s.pending,0),C=326.7,po=prev.__ov||0,col={g:'#10b981',a:'#f59e0b',r:'#ef4444'};
  const worst=[...rates].sort((a,b)=>a.s.rate-b.s.rate).slice(0,3);
  $('hero').innerHTML=`<div class="ring"><svg viewBox="0 0 120 120"><circle class="rb" cx="60" cy="60" r="52"/><circle class="rf" cx="60" cy="60" r="52" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-po)}" style="stroke:${col[band(ov)]}"/></svg><div class="rc"><b>0%</b><span>Overall</span></div></div>
@@ -460,5 +472,14 @@ $('dfCsv').addEventListener('click',()=>{const q2=v=>'"'+String(v).replace(/"/g,
 window.dfSync=()=>{spotlight();draw()};spotlight();
 })();
 
+function podium(id,level,f){
+ const keep=rankLevel;rankLevel=level;renderRank(f);
+ const top=rankArr.filter(p=>p.name!=='Unassigned').sort((a,b)=>b.overall-a.overall||b.sites.size-a.sites.size).slice(0,3);
+ rankLevel=keep;renderRank(f);
+ $(id).innerHTML=[1,0,2].map(i=>{const p=top[i];if(!p)return '<div></div>';return `<button type="button" data-n="${esc(p.name)}"><span class="md">${['🥇','🥈','🥉'][i]}</span><span class="nm">${esc(p.name)}</span><span class="st" style="height:${[170,130,100][i]}px;background:${['linear-gradient(#e9b32f,#b97f0b)','linear-gradient(#8fa3bb,#5d7089)','linear-gradient(#cf8a55,#9b5a2c)'][i]};animation-delay:${[.35,.15,0][i]}s"><b>${pc0(p.overall)}</b><small>${fmt(p.sites.size)} sites</small></span></button>`}).join('');
+}
+function extras(f){podium('podsup','Supervisor',f);podium('podium','Technician',f)}
+$('podsup').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){setSel('supervisor',b.dataset.n);$('technician').value='';render()}});
+$('podium').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){setSel('technician',b.dataset.n);render()}});
 render();
 </script></body></html>
